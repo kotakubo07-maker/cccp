@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>スタンドバトル</title>
+<style>
+body {
+  margin: 0;
+  overflow: hidden;
+  background: black;
+  color: white;
+  font-family: sans-serif;
+}
+#win {
+  position: absolute;
+  top: 40%;
+  width: 100%;
+  text-align: center;
+  font-size: 60px;
+  display: none;
+}
+</style>
+</head>
+<body>
+
+<canvas id="game"></canvas>
+<div id="win">YOU WIN</div>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+let keys = {};
+let timeStop = false;
+let timeStopTimer = 0;
+
+document.addEventListener("keydown", e => keys[e.key] = true);
+document.addEventListener("keyup", e => keys[e.key] = false);
+
+class Player {
+  constructor(x, color) {
+    this.x = x;
+    this.y = canvas.height - 150;
+    this.hp = 100;
+    this.color = color;
+  }
+
+  draw() {
+    // 人っぽい見た目
+    ctx.fillStyle = this.color;
+
+    // 頭
+    ctx.beginPath();
+    ctx.arc(this.x, this.y - 40, 15, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 体
+    ctx.fillRect(this.x - 5, this.y - 25, 10, 40);
+
+    // 腕
+    ctx.fillRect(this.x - 20, this.y - 20, 15, 5);
+    ctx.fillRect(this.x + 5, this.y - 20, 15, 5);
+
+    // 足
+    ctx.fillRect(this.x - 10, this.y + 15, 5, 20);
+    ctx.fillRect(this.x + 5, this.y + 15, 5, 20);
+  }
+}
+
+class Knife {
+  constructor(x, y, dir) {
+    this.x = x;
+    this.y = y;
+    this.dir = dir;
+  }
+
+  update() {
+    this.x += this.dir * 10;
+  }
+
+  draw() {
+    ctx.fillStyle = "silver";
+    ctx.fillRect(this.x, this.y, 10, 3);
+  }
+}
+
+let player = new Player(200, "cyan");
+let enemy = new Player(600, "red");
+
+let knives = [];
+
+function gameLoop() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // 時間停止
+  if (timeStop) {
+    timeStopTimer--;
+    if (timeStopTimer <= 0) {
+      timeStop = false;
+    }
+  }
+
+  // プレイヤー移動
+  if (keys["ArrowRight"]) player.x += 5;
+  if (keys["ArrowLeft"]) player.x -= 5;
+
+  // ナイフ（W）
+  if (keys["w"]) {
+    keys["w"] = false;
+    knives.push(new Knife(player.x, player.y - 20, 1));
+  }
+
+  // 時間停止（Q）
+  if (keys["q"]) {
+    keys["q"] = false;
+    timeStop = true;
+    timeStopTimer = 300; // 約5秒
+  }
+
+  // 敵の動き（時間止まってないときだけ）
+  if (!timeStop) {
+    if (enemy.x > player.x) enemy.x -= 2;
+    else enemy.x += 2;
+
+    // 敵もナイフ
+    if (Math.random() < 0.02) {
+      knives.push(new Knife(enemy.x, enemy.y - 20, -1));
+    }
+  }
+
+  // ナイフ更新
+  knives.forEach((k, i) => {
+    if (!timeStop || k.dir === 1) { // 自分の攻撃は止まらない
+      k.update();
+    }
+    k.draw();
+
+    // 当たり判定
+    if (k.dir === 1 && Math.abs(k.x - enemy.x) < 20) {
+      enemy.hp -= 10;
+      knives.splice(i,1);
+    }
+    if (k.dir === -1 && Math.abs(k.x - player.x) < 20) {
+      player.hp -= 10;
+      knives.splice(i,1);
+    }
+  });
+
+  player.draw();
+  enemy.draw();
+
+  // 勝利表示
+  if (enemy.hp <= 0) {
+    document.getElementById("win").style.display = "block";
+  }
+
+  requestAnimationFrame(gameLoop);
+}
+
+gameLoop();
+</script>
+
+</body>
+</html>
